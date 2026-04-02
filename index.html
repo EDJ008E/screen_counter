@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SignIQ Monitor</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{
+  --bg:#07090f;--s1:#0d1117;--s2:#111822;
+  --bd:#1c2d42;--bd2:#243650;
+  --blue:#3b82f6;--cyan:#22d3ee;--green:#22c55e;
+  --red:#f43f5e;--amber:#f59e0b;--violet:#a78bfa;
+  --t1:#f0f6ff;--t2:#94a3b8;--t3:#4a6080;
+  --r:10px;--r2:14px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Outfit',sans-serif;background:var(--bg);color:var(--t1);min-height:100vh}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:var(--s1)}
+::-webkit-scrollbar-thumb{background:var(--bd2);border-radius:4px}
+
+/* ── Header ── */
+header{
+  background:var(--s1);border-bottom:1px solid var(--bd);
+  height:58px;padding:0 24px;
+  display:flex;align-items:center;justify-content:space-between;
+  position:sticky;top:0;z-index:100;
+}
+.hlogo{display:flex;align-items:center;gap:10px}
+.hlogo-sq{width:34px;height:34px;border-radius:8px;background:linear-gradient(135deg,var(--blue),var(--cyan));display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#fff}
+.hlogo-name{font-size:16px;font-weight:700}
+.hlogo-name b{color:var(--cyan)}
+.hright{display:flex;align-items:center;gap:14px}
+.live-badge{display:flex;align-items:center;gap:6px;background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.2);padding:4px 12px;border-radius:20px;font-size:11px;font-weight:600;color:var(--green)}
+.ldot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:blink 1.5s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+.hclock{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--t2)}
+.hdate{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--t3);background:var(--s2);border:1px solid var(--bd);padding:4px 10px;border-radius:6px}
+
+/* ── Main ── */
+main{max-width:1440px;margin:0 auto;padding:22px 20px}
+
+/* ── Server status banner ── */
+.srv-banner{
+  display:flex;align-items:center;gap:10px;
+  border-radius:var(--r);padding:10px 16px;margin-bottom:18px;
+  font-size:12.5px;font-weight:600;
+}
+.srv-banner.ok{background:rgba(34,197,94,.07);border:1px solid rgba(34,197,94,.2);color:var(--green)}
+.srv-banner.err{background:rgba(244,63,94,.07);border:1px solid rgba(244,63,94,.2);color:var(--red)}
+.srv-banner.checking{background:rgba(59,130,246,.07);border:1px solid rgba(59,130,246,.2);color:var(--blue)}
+
+/* ── Upload Zone ── */
+.upzone{
+  position:relative;overflow:hidden;
+  background:linear-gradient(135deg,#0a1020,#0d1525,#0a1018);
+  border:2px dashed var(--bd2);border-radius:18px;
+  padding:32px 28px;margin-bottom:20px;text-align:center;
+  transition:all .2s;cursor:pointer;
+}
+.upzone::before{content:'';position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(ellipse at 20% 50%,rgba(59,130,246,.05) 0%,transparent 55%),
+             radial-gradient(ellipse at 80% 50%,rgba(34,211,238,.04) 0%,transparent 55%)}
+.upzone.drag{border-color:var(--blue)}
+.upzone.scanned{border-color:var(--green);border-style:solid}
+.up-icon{font-size:32px;margin-bottom:10px;display:block}
+.up-title{font-size:20px;font-weight:700;margin-bottom:6px}
+.up-sub{font-size:12.5px;color:var(--t2);margin-bottom:18px;line-height:1.6;max-width:520px;margin-left:auto;margin-right:auto}
+.up-sub b{color:var(--cyan)}
+.upbtn{background:linear-gradient(135deg,var(--blue),#2563eb);color:#fff;border:none;padding:11px 32px;border-radius:var(--r);font-family:'Outfit',sans-serif;font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 4px 18px rgba(59,130,246,.35);transition:all .15s}
+.upbtn:hover{transform:translateY(-2px)}
+#finput{display:none}
+
+/* scan strip */
+.sstrip{display:none;margin-top:16px;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap}
+.sstrip.show{display:flex}
+.sthumb{width:90px;height:56px;object-fit:cover;border-radius:6px;border:1px solid var(--bd2)}
+.sbadge{padding:7px 18px;border-radius:20px;font-size:12px;font-weight:700}
+.sbadge.ok{background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.25);color:var(--green)}
+.sbadge.warn{background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.25);color:var(--amber)}
+
+/* shift */
+.shift-row{display:flex;align-items:center;gap:10px;justify-content:center;margin-top:16px}
+.shift-row label{font-size:12px;color:var(--t2);font-weight:500}
+.shbtn{padding:7px 20px;border-radius:20px;border:1.5px solid var(--bd2);background:transparent;color:var(--t2);font-size:12px;font-weight:700;cursor:pointer;transition:all .15s;font-family:'Outfit',sans-serif}
+.shbtn.am{background:rgba(245,158,11,.1);border-color:var(--amber);color:var(--amber)}
+.shbtn.pm{background:rgba(167,139,250,.1);border-color:var(--violet);color:var(--violet)}
+
+/* ── Stats ── */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
+.sc{background:var(--s2);border:1px solid var(--bd);border-radius:var(--r2);padding:18px 20px;position:relative;overflow:hidden;transition:transform .15s}
+.sc:hover{transform:translateY(-2px);border-color:var(--bd2)}
+.sc-line{position:absolute;bottom:0;left:0;right:0;height:2px}
+.sc.ct .sc-line{background:linear-gradient(90deg,var(--blue),var(--cyan))}
+.sc.co .sc-line{background:linear-gradient(90deg,var(--green),#4ade80)}
+.sc.cf .sc-line{background:linear-gradient(90deg,var(--red),#fb7185)}
+.sc.cr .sc-line{background:linear-gradient(90deg,var(--amber),#fbbf24)}
+.sc-lbl{font-size:10px;color:var(--t3);text-transform:uppercase;letter-spacing:1.2px;font-weight:600;margin-bottom:10px}
+.sc-num{font-family:'IBM Plex Mono',monospace;font-size:34px;font-weight:700;line-height:1}
+.n-t{color:var(--cyan)}.n-o{color:var(--green)}.n-f{color:var(--red)}.n-r{color:var(--amber)}
+.sc-note{font-size:11px;color:var(--t3);margin-top:6px}
+
+/* ── Controls ── */
+.controls{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;align-items:center}
+.swrap{position:relative;flex:1;min-width:210px}
+.sico{position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:13px;pointer-events:none}
+.srch{width:100%;background:var(--s2);border:1px solid var(--bd);color:var(--t1);padding:9px 12px 9px 34px;border-radius:var(--r);font-family:'Outfit',sans-serif;font-size:13px;outline:none;transition:border-color .15s}
+.srch:focus{border-color:var(--blue)}
+.srch::placeholder{color:var(--t3)}
+.fbtn{padding:9px 16px;border-radius:var(--r);border:1px solid var(--bd);background:var(--s2);color:var(--t2);font-size:12px;font-weight:600;cursor:pointer;transition:all .15s;font-family:'Outfit',sans-serif}
+.fbtn.act{background:var(--blue);border-color:var(--blue);color:#fff}
+.expbtn{padding:9px 22px;border-radius:var(--r);border:none;background:linear-gradient(135deg,#059669,#10b981);color:#fff;font-size:12px;font-weight:700;cursor:pointer;font-family:'Outfit',sans-serif;margin-left:auto;box-shadow:0 3px 12px rgba(16,185,129,.25);transition:all .15s}
+.expbtn:hover{transform:translateY(-1px)}
+
+/* dbar */
+.dbar{display:flex;align-items:center;gap:12px;margin-bottom:14px;font-size:12px;color:var(--t2)}
+.dbadge{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--cyan);background:var(--s2);border:1px solid var(--bd);padding:4px 12px;border-radius:20px}
+
+/* ── Table ── */
+.tw{background:var(--s2);border:1px solid var(--bd);border-radius:var(--r2);overflow:hidden}
+table{width:100%;border-collapse:collapse}
+thead tr{background:linear-gradient(90deg,#080e1a,#0b1220)}
+thead th{padding:11px 14px;text-align:left;font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--t3);text-transform:uppercase;letter-spacing:1.3px;border-bottom:1px solid var(--bd);font-weight:500}
+th.tc{text-align:center}
+tbody tr{border-bottom:1px solid rgba(28,45,66,.7);transition:background .1s}
+tbody tr:last-child{border-bottom:none}
+tbody tr:hover{background:rgba(59,130,246,.03)}
+td{padding:10px 14px;font-size:12.5px}
+td.num{color:var(--t3);font-family:'IBM Plex Mono',monospace;font-size:10px;text-align:center;width:40px}
+.sname{font-weight:600;font-size:13px;color:var(--t1)}
+.grptag{display:inline-block;margin-top:3px;font-size:9px;font-weight:600;color:var(--t3);background:var(--s1);border:1px solid var(--bd);padding:1px 8px;border-radius:4px;letter-spacing:.5px;text-transform:uppercase}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:3px 11px;border-radius:20px;font-size:10px;font-weight:700}
+.pill.on{background:rgba(34,197,94,.1);color:var(--green);border:1px solid rgba(34,197,94,.2)}
+.pill.off{background:rgba(244,63,94,.1);color:var(--red);border:1px solid rgba(244,63,94,.2)}
+.pdot{width:5px;height:5px;border-radius:50%}
+.pdot.on{background:var(--green);box-shadow:0 0 5px var(--green);animation:blink 2s infinite}
+.pdot.off{background:var(--red)}
+.tc{text-align:center}
+.stag{display:inline-block;padding:4px 14px;border-radius:6px;font-size:10px;font-weight:700;cursor:pointer;transition:transform .1s;border:none;font-family:'Outfit',sans-serif;min-width:44px}
+.stag.on{background:rgba(34,197,94,.12);color:var(--green);border:1px solid rgba(34,197,94,.25)}
+.stag.off{background:rgba(244,63,94,.1);color:var(--red);border:1px solid rgba(244,63,94,.25)}
+.stag:hover{transform:scale(1.08)}
+.ti{background:transparent;border:none;border-bottom:1px solid var(--bd);color:var(--t2);font-family:'IBM Plex Mono',monospace;font-size:10px;width:72px;text-align:center;outline:none;padding:2px 0}
+.ti:focus{border-color:var(--blue);color:var(--t1)}
+
+/* ── Scan overlay ── */
+#ov{display:none;position:fixed;inset:0;background:rgba(7,9,15,.95);backdrop-filter:blur(10px);z-index:999;flex-direction:column;align-items:center;justify-content:center;gap:18px}
+#ov.show{display:flex}
+.ov-ring{width:68px;height:68px;border-radius:50%;border:3px solid var(--bd2);border-top-color:var(--cyan);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.ov-title{font-size:22px;font-weight:700}
+.ov-step{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--cyan)}
+.ov-bar{width:280px;height:3px;background:var(--bd);border-radius:3px;overflow:hidden}
+.ov-fill{height:100%;width:0;background:linear-gradient(90deg,var(--blue),var(--cyan));border-radius:3px;transition:width .5s}
+.ov-hint{font-size:11px;color:var(--t3);max-width:340px;text-align:center;line-height:1.5}
+
+/* ── Toast ── */
+#toast{position:fixed;bottom:24px;right:24px;z-index:998;padding:12px 20px;border-radius:var(--r);font-size:13px;font-weight:600;opacity:0;transition:opacity .3s;pointer-events:none;border:1px solid var(--green);background:var(--s2);color:var(--green);box-shadow:0 4px 20px rgba(34,197,94,.2)}
+#toast.show{opacity:1}
+#toast.err{border-color:var(--red);color:var(--red);box-shadow:0 4px 20px rgba(244,63,94,.2)}
+#toast.warn{border-color:var(--amber);color:var(--amber)}
+
+/* empty */
+.empty{padding:60px;text-align:center;color:var(--t2)}
+.empty h3{font-size:18px;font-weight:700;color:var(--t1);margin-bottom:8px}
+.empty p{font-size:13px;line-height:1.7}
+.empty code{font-family:'IBM Plex Mono',monospace;background:var(--s1);border:1px solid var(--bd);padding:2px 8px;border-radius:4px;font-size:12px;color:var(--cyan)}
+
+@media(max-width:768px){.stats{grid-template-columns:repeat(2,1fr)};header{padding:0 14px};main{padding:14px}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="hlogo">
+    <div class="hlogo-sq">SQ</div>
+    <div class="hlogo-name">Sign<b>IQ</b> Monitor</div>
+  </div>
+  <div class="hright">
+    <div class="live-badge"><span class="ldot"></span>LIVE</div>
+    <span class="hclock" id="clock">--:--:--</span>
+    <span class="hdate" id="datebadge"></span>
+  </div>
+</header>
+
+<main>
+
+  <!-- Server status -->
+  <div class="srv-banner checking" id="srvbanner">
+    <span id="srvico">⏳</span>
+    <span id="srvmsg">Checking server connection…</span>
+  </div>
+
+  <!-- Upload Zone -->
+  <div class="upzone" id="upzone"
+    ondragover="event.preventDefault();this.classList.add('drag')"
+    ondragleave="this.classList.remove('drag')"
+    ondrop="handleDrop(event)">
+    <span class="up-icon">📡</span>
+    <div class="up-title">Upload SignIQ Screenshot</div>
+    <div class="up-sub">
+      Works with <b>any number of screens</b> — 12, 40, or anything.<br>
+      AI reads <b>Total &amp; Successfully</b> from header + detects every online/offline thumbnail.
+    </div>
+    <button class="upbtn" onclick="document.getElementById('finput').click()">📂 Choose Screenshot</button>
+    <input type="file" id="finput" accept="image/*" onchange="if(this.files[0])doScan(this.files[0])">
+    <div class="sstrip" id="sstrip">
+      <img id="sthumb" class="sthumb" src="" alt="">
+      <span class="sbadge ok" id="sbadge-ok"></span>
+      <span class="sbadge warn" id="sbadge-warn" style="display:none"></span>
+    </div>
+    <div class="shift-row">
+      <label>Shift:</label>
+      <button class="shbtn am" id="sbam" onclick="setShift('morning')">🌅 Morning</button>
+      <button class="shbtn"    id="sbpm" onclick="setShift('evening')">🌆 Evening</button>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats">
+    <div class="sc ct"><div class="sc-lbl">Total Screens</div><div class="sc-num n-t" id="stot">—</div><div class="sc-note">From screenshot</div><div class="sc-line"></div></div>
+    <div class="sc co"><div class="sc-lbl">Online / Playing</div><div class="sc-num n-o" id="son">—</div><div class="sc-note" id="sonote">Upload a screenshot</div><div class="sc-line"></div></div>
+    <div class="sc cf"><div class="sc-lbl">Offline / Down</div><div class="sc-num n-f" id="soff">—</div><div class="sc-note" id="sofnote">to see live data</div><div class="sc-line"></div></div>
+    <div class="sc cr"><div class="sc-lbl">Uptime Rate</div><div class="sc-num n-r" id="srate">—</div><div class="sc-note" id="sshiftlbl">🌅 Morning Shift</div><div class="sc-line"></div></div>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <div class="swrap">
+      <span class="sico">🔍</span>
+      <input type="search" class="srch" id="srch" placeholder="Search screen name or group..." oninput="renderTable()">
+    </div>
+    <button class="fbtn act" onclick="setFilter('all',this)">All</button>
+    <button class="fbtn" onclick="setFilter('online',this)">🟢 Online</button>
+    <button class="fbtn" onclick="setFilter('offline',this)">🔴 Offline</button>
+    <button class="expbtn" onclick="doExport()">⬇ Export Excel</button>
+  </div>
+
+  <div class="dbar">
+    <span>Date:</span>
+    <span class="dbadge" id="datelbl"></span>
+    <span style="font-size:11px;color:var(--amber)" id="shiftlbl">🌅 Morning Shift</span>
+    <span style="font-size:11px;color:var(--t3);margin-left:4px" id="cntlbl"></span>
+  </div>
+
+  <!-- Table -->
+  <div class="tw">
+    <table>
+      <thead><tr>
+        <th>#</th><th>Screen Name</th><th>Group</th>
+        <th class="tc">Status</th>
+        <th class="tc">🌅 Morning</th><th class="tc">AM Time</th>
+        <th class="tc">🌆 Evening</th><th class="tc">PM Time</th>
+      </tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+
+</main>
+
+<!-- Scan Overlay -->
+<div id="ov">
+  <div class="ov-ring"></div>
+  <div class="ov-title">Reading Screenshot…</div>
+  <div class="ov-step" id="ovstep">Starting AI scan</div>
+  <div class="ov-bar"><div class="ov-fill" id="ovfill"></div></div>
+  <div class="ov-hint">AI scans every thumbnail — grey = offline, colorful content = online</div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const SERVER = 'http://localhost:5000';
+let screens  = [];
+let shift    = 'morning';
+let flt      = 'all';
+let _headerOn = null; // Stores the header "Successfully" count from screenshot
+
+/* ── Clock ── */
+function tick(){
+  document.getElementById('clock').textContent =
+    new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
+setInterval(tick,1000); tick();
+const today = new Date();
+const dStr  = today.toLocaleDateString('en-IN',{weekday:'short',day:'2-digit',month:'short',year:'numeric'});
+document.getElementById('datebadge').textContent = dStr;
+document.getElementById('datelbl').textContent   = dStr;
+
+/* ── Check server on load ── */
+async function checkServer(){
+  const banner  = document.getElementById('srvbanner');
+  const ico     = document.getElementById('srvico');
+  const msg     = document.getElementById('srvmsg');
+  try{
+    const r = await fetch(SERVER+'/', {signal: AbortSignal.timeout(3000)});
+    if(r.ok){
+      banner.className='srv-banner ok';
+      ico.textContent='✅';
+      msg.textContent='Server is running at localhost:5000 — ready to scan!';
+    } else { throw new Error(); }
+  }catch{
+    banner.className='srv-banner err';
+    ico.textContent='❌';
+    msg.innerHTML=`Server not running! Open terminal and run: <code style="background:rgba(244,63,94,.1);border:1px solid rgba(244,63,94,.3);color:var(--red);padding:2px 8px;border-radius:4px;font-family:monospace;font-size:12px">python app.py</code>`;
+  }
+}
+checkServer();
+
+/* ── Shift ── */
+function setShift(s){
+  shift=s;
+  document.getElementById('sbam').className='shbtn'+(s==='morning'?' am':'');
+  document.getElementById('sbpm').className='shbtn'+(s==='evening'?' pm':'');
+  document.getElementById('sshiftlbl').textContent=s==='morning'?'🌅 Morning Shift':'🌆 Evening Shift';
+  document.getElementById('shiftlbl').textContent =s==='morning'?'🌅 Morning Shift':'🌆 Evening Shift';
+}
+
+/* ── Filter ── */
+function setFilter(f,btn){
+  flt=f;
+  document.querySelectorAll('.fbtn').forEach(b=>b.classList.remove('act'));
+  btn.classList.add('act');
+  renderTable();
+}
+
+/* ── Stats ── */
+function updateStats(){
+  // Use header "Successfully" count if available (most accurate), else count from flags
+  const on  = _headerOn !== null ? _headerOn : screens.filter(s=>s.online).length;
+  const tot = screens.length;
+  document.getElementById('stot').textContent = tot||'—';
+  document.getElementById('son').textContent  = tot?on:'—';
+  document.getElementById('soff').textContent = tot?(tot-on):'—';
+  document.getElementById('srate').textContent= tot?Math.round(on/tot*100)+'%':'—';
+  document.getElementById('sonote').textContent = tot?on+' playing':'Upload screenshot';
+  document.getElementById('sofnote').textContent= tot?(tot-on)+' screens down':'to see live data';
+}
+
+/* ── Toggle ── */
+function toggle(id,sh){
+  const s=screens.find(x=>x.id===id); if(!s)return;
+  const k=sh==='am'?'amStatus':'pmStatus';
+  s[k]=s[k]==='ON'?'OFF':'ON';
+  renderTable();
+}
+
+/* ── Render ── */
+function renderTable(){
+  updateStats();
+  const q=document.getElementById('srch').value.toLowerCase();
+  const list=screens.filter(s=>{
+    if(flt==='online'&&!s.online)return false;
+    if(flt==='offline'&&s.online)return false;
+    if(q&&!s.name.toLowerCase().includes(q)&&!s.group.toLowerCase().includes(q))return false;
+    return true;
+  });
+
+  const tbody=document.getElementById('tbody');
+  if(!screens.length){
+    tbody.innerHTML=`<tr><td colspan="8"><div class="empty">
+      <h3>📡 No data yet</h3>
+      <p>Make sure <code>python app.py</code> is running,<br>then upload a SignIQ screenshot above.</p>
+    </div></td></tr>`;
+    return;
+  }
+  if(!list.length){
+    tbody.innerHTML=`<tr><td colspan="8"><div class="empty"><h3>No screens match</h3><p>Clear search or change filter</p></div></td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML=list.map((s,i)=>{
+    const amC=s.amStatus==='ON'?'on':'off';
+    const pmC=s.pmStatus==='ON'?'on':'off';
+    return `<tr>
+      <td class="num">${i+1}</td>
+      <td><div class="sname">${s.name}</div><span class="grptag">${s.group}</span></td>
+      <td style="font-size:11px;color:var(--t2)">${s.group}</td>
+      <td class="tc"><span class="pill ${s.online?'on':'off'}">
+        <span class="pdot ${s.online?'on':'off'}"></span>${s.online?'Online':'Offline'}
+      </span></td>
+      <td class="tc"><button class="stag ${amC}" onclick="toggle(${s.id},'am')">${s.amStatus}</button></td>
+      <td class="tc"><input class="ti" value="${s.amTime}" onchange="screens.find(x=>x.id===${s.id}).amTime=this.value"></td>
+      <td class="tc"><button class="stag ${pmC}" onclick="toggle(${s.id},'pm')">${s.pmStatus}</button></td>
+      <td class="tc"><input class="ti" value="${s.pmTime}" onchange="screens.find(x=>x.id===${s.id}).pmTime=this.value"></td>
+    </tr>`;
+  }).join('');
+}
+
+/* ── Drag & Drop ── */
+function handleDrop(e){
+  e.preventDefault();
+  document.getElementById('upzone').classList.remove('drag');
+  const f=e.dataTransfer.files[0];
+  if(f&&f.type.startsWith('image/'))doScan(f);
+  else toast('⚠ Drop an image file','err');
+}
+
+/* ── MAIN SCAN ── */
+async function doScan(file){
+  const ov=document.getElementById('ov');
+  const step=document.getElementById('ovstep');
+  const fill=document.getElementById('ovfill');
+  ov.classList.add('show');
+
+  const STEPS=[
+    [8,  'Reading image file…'],
+    [20, 'Sending to AI server…'],
+    [38, 'AI reading header count…'],
+    [55, 'Scanning thumbnails row by row…'],
+    [72, 'Detecting grey (offline) thumbnails…'],
+    [85, 'Reading all screen names…'],
+    [95, 'Building tracker data…'],
+  ];
+  let si=0;
+  const timer=setInterval(()=>{
+    if(si<STEPS.length){fill.style.width=STEPS[si][0]+'%';step.textContent=STEPS[si][1];si++;}
+  },600);
+
+  document.getElementById('sthumb').src=URL.createObjectURL(file);
+
+  try{
+    const b64=await new Promise((res,rej)=>{
+      const r=new FileReader();
+      r.onload=()=>res(r.result.split(',')[1]);
+      r.onerror=rej;
+      r.readAsDataURL(file);
+    });
+
+    const res=await fetch(SERVER+'/scan',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({image:b64, mime_type:file.type})
+    });
+
+    const json=await res.json();
+    clearInterval(timer);
+    fill.style.width='100%';
+
+    if(!res.ok||json.error){
+      throw new Error(json.error||'Server error '+res.status);
+    }
+
+    const parsed=json.data;
+    if(!parsed.screens||!Array.isArray(parsed.screens)){
+      throw new Error('Unexpected response format from server');
+    }
+
+    screens=parsed.screens.map((s,i)=>({
+      id:i+1,
+      name:s.name||('Screen '+(i+1)),
+      group:s.group||'Default Group',
+      online:!!s.online,
+      amStatus:s.online?'ON':'OFF',
+      pmStatus:s.online?'ON':'OFF',
+      amTime:'09:00 AM',
+      pmTime:'06:00 PM',
+    }));
+
+    // Use header "Successfully" count (most reliable source)
+    const headerOn  = parsed.online_count != null ? parsed.online_count : screens.filter(s=>s.online).length;
+    const headerOff = screens.length - headerOn;
+
+    // Build warning messages
+    const warns = [];
+    if(parsed.total && screens.length !== parsed.total)
+      warns.push(`⚠ Header says ${parsed.total} screens but AI listed ${screens.length}`);
+    if(json.correction_note)
+      warns.push(`ℹ ${json.correction_note}`);
+
+    // Override stats to use header numbers (most accurate)
+    _headerOn = headerOn;
+
+    setTimeout(()=>{
+      ov.classList.remove('show');
+      document.getElementById('upzone').classList.add('scanned');
+      document.getElementById('sstrip').classList.add('show');
+      document.getElementById('sbadge-ok').textContent=`✓ ${screens.length} screens · ${headerOn} online · ${headerOff} offline`;
+      const wb=document.getElementById('sbadge-warn');
+      if(warns.length){wb.textContent=warns.join(' | ');wb.style.display='';}else{wb.style.display='none';}
+      document.getElementById('cntlbl').textContent=`— ${screens.length} screens`;
+      renderTable();
+      toast(`✓ Done — ${screens.length} screens, ${headerOn} online`);
+      checkServer();
+    },400);
+
+  }catch(err){
+    clearInterval(timer);
+    ov.classList.remove('show');
+    console.error(err);
+    if(err.message.includes('fetch')||err.message.includes('Failed')){
+      toast('❌ Cannot reach server — run: python app.py','err');
+      document.getElementById('srvbanner').className='srv-banner err';
+      document.getElementById('srvico').textContent='❌';
+      document.getElementById('srvmsg').innerHTML='Server not running! Run <code style="background:rgba(244,63,94,.1);border:1px solid rgba(244,63,94,.3);color:var(--red);padding:2px 8px;border-radius:4px;font-family:monospace;font-size:12px">python app.py</code> in terminal first.';
+    } else {
+      toast('⚠ Scan error: '+err.message.slice(0,60),'warn');
+    }
+  }
+}
+
+/* ── Export Excel ── */
+function doExport(){
+  if(typeof XLSX==='undefined'){toast('⚠ XLSX not loaded','err');return;}
+  if(!screens.length){toast('⚠ No data — scan a screenshot first','warn');return;}
+
+  const wb=XLSX.utils.book_new();
+  const on = _headerOn !== null ? _headerOn : screens.filter(s=>s.online).length;
+
+  const ws1=XLSX.utils.aoa_to_sheet([
+    [`SignIQ Daily Log | ${dStr} | ${shift} shift`,'','','','','','',''],
+    ['#','Screen Name','Group','Status','Morning','AM Time','Evening','PM Time'],
+    ...screens.map((s,i)=>[i+1,s.name,s.group,s.online?'Online':'Offline',s.amStatus,s.amTime,s.pmStatus,s.pmTime])
+  ]);
+  ws1['!cols']=[{wch:4},{wch:40},{wch:22},{wch:10},{wch:12},{wch:12},{wch:12},{wch:12}];
+  XLSX.utils.book_append_sheet(wb,ws1,'Daily Log');
+
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([
+    ['Metric','Value'],['Date',dStr],['Shift',shift],
+    ['Total',screens.length],['Online',on],['Offline',screens.length-on],
+    ['Uptime %',Math.round(on/screens.length*100)+'%'],
+    ['Morning ON',screens.filter(s=>s.amStatus==='ON').length],
+    ['Evening ON',screens.filter(s=>s.pmStatus==='ON').length],
+  ]),'Summary');
+
+  const offList=screens.filter(s=>!s.online);
+  if(offList.length){
+    const ws3=XLSX.utils.aoa_to_sheet([
+      [`Offline Screens | ${dStr}`,''],['Screen Name','Group'],
+      ...offList.map(s=>[s.name,s.group])
+    ]);
+    ws3['!cols']=[{wch:40},{wch:22}];
+    XLSX.utils.book_append_sheet(wb,ws3,'Offline Screens');
+  }
+
+  XLSX.writeFile(wb,`SignIQ_${dStr.replace(/ /g,'_')}_${shift}.xlsx`);
+  toast(`✓ Exported — ${screens.length} screens, ${screens.length-on} offline`);
+}
+
+/* ── Toast ── */
+function toast(msg,type=''){
+  const el=document.getElementById('toast');
+  el.textContent=msg;el.className='show'+(type?' '+type:'');
+  clearTimeout(toast._t);toast._t=setTimeout(()=>el.className='',4000);
+}
+
+/* ── Init ── */
+renderTable();
+</script>
+</body>
+</html>
